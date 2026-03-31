@@ -1,0 +1,78 @@
+name: MLOps Pipeline - 2022BCS0200 - Aditi Saugat
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  mlops-pipeline:
+    runs-on: ubuntu-latest
+
+    env:
+      DAGSHUB_USERNAME: ${{ secrets.DAGSHUB_USERNAME }}
+      DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+      MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: DVC Pull
+        run: dvc pull
+
+      - name: Run 1 - V1 LR All Features Base
+        run: python src/train.py --data data/titanic_v1.csv --model lr --run-name "Run1_V1_LR_AllFeatures"
+
+      - name: Run 2 - V1 LR Hyperparameter Change
+        run: python src/train.py --data data/titanic_v1.csv --model lr --run-name "Run2_V1_LR_MaxIter500" --max-iter 500
+
+      - name: Run 3 - V2 LR All Features Base
+        run: python src/train.py --data data/titanic_v2.csv --model lr --run-name "Run3_V2_LR_AllFeatures"
+
+      - name: Run 4 - V2 LR Feature Selection
+        run: python src/train.py --data data/titanic_v2.csv --model lr --run-name "Run4_V2_LR_FeatureSelection" --feature-selection
+
+      - name: Run 5 - V2 DT Feature Selection
+        run: python src/train.py --data data/titanic_v2.csv --model dt --run-name "Run5_V2_DT_FeatureSelection" --feature-selection --max-depth 5
+
+      - name: Upload metrics artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: metrics-2022BCS0200
+          path: metrics.json
+
+      - name: Show metrics in GitHub Summary
+        run: |
+          echo "## Aditi Saugat - 2022BCS0200 - MLOps Pipeline Results" >> $GITHUB_STEP_SUMMARY
+          echo '```json' >> $GITHUB_STEP_SUMMARY
+          cat metrics.json >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: aditisaugat
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Docker image
+        run: docker build -t aditisaugat/2022bcs0200-mlops:latest .
+
+      - name: Push Docker image
+        run: docker push aditisaugat/2022bcs0200-mlops:latest
+    
