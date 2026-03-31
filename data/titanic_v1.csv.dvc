@@ -1,0 +1,5 @@
+outs:
+- md5: 8c773ae996aca69e836a23c7ab360623
+  size: 34908
+  hash: md5
+  path: titanic_v1.csv
